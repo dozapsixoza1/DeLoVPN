@@ -118,6 +118,14 @@ async function api(req,res){
 }
 module.exports = async (req,res)=>{
  try{
+  if(req.url.startsWith("/api/setup-webhook")){
+   if(!bot)return res.status(500).json({error:"BOT_TOKEN missing"});
+   if(!process.env.WEBHOOK_SECRET || req.headers.authorization!=="Bearer "+process.env.WEBHOOK_SECRET)return res.status(401).json({error:"Unauthorized"});
+   const base=(process.env.APP_URL||"").replace(/\\/$/,"");
+   if(!base)return res.status(400).json({error:"Set APP_URL first"});
+   await bot.api.setWebhook(base+"/api/telegram",{secret_token:process.env.WEBHOOK_SECRET,allowed_updates:bot.allowedUpdates});
+   return res.status(200).json({ok:true,webhook:base+"/api/telegram"});
+  }
   if(req.url.startsWith("/api/telegram")){if(!webhook)return res.status(500).send("BOT_TOKEN missing");return await webhook(req,res);}
   if(req.url.startsWith("/api/")){if(req.method==="GET"&&req.url==="/api/health")return res.status(200).json({ok:true,service:"DeLo VPN",vpnProvisioning:false});return await api(req,res);}
   return res.status(404).send("Not found");
