@@ -125,6 +125,14 @@ bot.callbackQuery("referrals", async (ctx) => {
 });
 bot.callbackQuery("support", async (ctx) => { await ctx.answerCallbackQuery(); await ctx.reply("For support, contact the service administrator."); });
 
+bot.on("message:web_app_data", async (ctx) => {
+  let data;
+  try { data = JSON.parse(ctx.message.web_app_data.data || "{}"); } catch { return ctx.reply("Invalid Mini App action."); }
+  if (data.action === "plans") return showPlans(ctx);
+  if (data.action === "referrals") return bot.api.sendMessage(ctx.from.id, "Use the Invite friends button in the bot menu to get your personal link.");
+  if (data.action === "support") return ctx.reply("For support, contact the service administrator.");
+});
+
 function verifyInitData(initData) {
   if (!initData || !BOT_TOKEN) return null;
   const params = new URLSearchParams(initData);
