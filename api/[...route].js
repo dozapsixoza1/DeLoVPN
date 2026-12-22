@@ -87,15 +87,15 @@ if(bot){
   if(!existing){
    const arg=String(ctx.match||""),inv=arg.startsWith("ref_")?arg.slice(4):null;
    const inviter=inv&&inv!==id&&await getUser(inv)?inv:null,now=Date.now();
-   await sql`INSERT INTO users(telegram_id,username,first_name,trial_started_at,trial_ends_at,access_until,referred_by,created_at) VALUES(${id},${ctx.from.username||null},${ctx.from.first_name||""},${now},${now+3*DAY},0,${inviter},${now})`;
+   await sql`INSERT INTO users(telegram_id,username,first_name,trial_started_at,trial_ends_at,access_until,referred_by,locale,created_at) VALUES(${id},${ctx.from.username||null},${ctx.from.first_name||""},${now},${now+3*DAY},0,${inviter},${localeFor(ctx.from.language_code)},${now})`;
    if(inviter)await sql`INSERT INTO referrals(inviter_id,invited_id,created_at) VALUES(${inviter},${id},${now}) ON CONFLICT DO NOTHING`;
   }
   const me=await bot.api.getMe();
   const locale=existing?.locale||localeFor(ctx.from.language_code);const botText={ru:{open:"Открыть DeLo VPN",plans:"Тарифы",access:"Мой доступ",fresh:"Ваш пробный период на 3 дня начался.",back:"С возвращением.",prep:"VPN-серверы готовятся."},en:{open:"Open DeLo VPN",plans:"Plans",access:"My access",fresh:"Your 3-day free trial has started.",back:"Welcome back.",prep:"VPN servers are being prepared."},hy:{open:"Բացել DeLo VPN",plans:"Սակագներ",access:"Իմ հասանելիությունը",fresh:"Ձեր 3-օրյա փորձաշրջանը սկսվել է։",back:"Բարի վերադարձ։",prep:"VPN սերվերները պատրաստվում են։"}};const w=botText[locale]||botText.en;const kb=new InlineKeyboard().webApp(w.open,process.env.APP_URL||"https://t.me/"+me.username).row().text(w.plans,"plans").text(w.access,"access").row().text("🌐 Language","show_language");
   await ctx.reply("🛡️ DeLo VPN\n\n"+(!existing?w.fresh:w.back)+"\n"+w.prep,{reply_markup:kb});
  });
- bot.callbackQuery("plans",async ctx=>{await ctx.answerCallbackQuery();await ctx.reply("Subscriptions are not on sale yet. VPN infrastructure is not ready; no payment will be taken.");});
- bot.callbackQuery("access",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id);const end=Math.max(Number(u?.trial_ends_at||0),Number(u?.access_until||0));await ctx.reply(end>Date.now()?"Access active until "+new Date(end).toLocaleString():"Trial/access expired.");});
+ bot.callbackQuery("plans",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id),l=u?.locale||localeFor(ctx.from.language_code);const m={ru:"Продажа подписок пока закрыта: VPN-инфраструктура ещё готовится. Оплата не списывается.",en:"Subscriptions are not on sale yet. VPN infrastructure is not ready; no payment will be taken.",hy:"Բաժանորդագրությունները դեռ հասանելի չեն․ VPN ենթակառուցվածքը պատրաստվում է։ Վճար չի գանձվի։"};await ctx.reply(m[l]||m.en);});
+ bot.callbackQuery("access",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id),end=Math.max(Number(u?.trial_ends_at||0),Number(u?.access_until||0)),l=u?.locale||localeFor(ctx.from.language_code);const m={ru:end>Date.now()?"Доступ активен до ":"Пробный период или доступ завершён.",en:end>Date.now()?"Access active until ":"Trial/access expired.",hy:end>Date.now()?"Հասանելիությունն ակտիվ է մինչև ":"Փորձաշրջանը կամ հասանելիությունն ավարտվել է։"};await ctx.reply((m[l]||m.en)+(end>Date.now()?new Date(end).toLocaleString():""));});
  bot.command("promo",async ctx=>{await dbReady();const r=await redeem(ctx.from.id,ctx.match);await ctx.reply(r.message);});
  bot.command("promo_create",async ctx=>{
   if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");
