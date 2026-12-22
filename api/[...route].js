@@ -100,11 +100,36 @@ if(bot){
  bot.callbackQuery("access",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id),end=Math.max(Number(u?.trial_ends_at||0),Number(u?.access_until||0)),l=u?.locale||localeFor(ctx.from.language_code);const m={ru:end>Date.now()?"Доступ активен до ":"Пробный период или доступ завершён.",en:end>Date.now()?"Access active until ":"Trial/access expired.",hy:end>Date.now()?"Հասանելիությունն ակտիվ է մինչև ":"Փորձաշրջանը կամ հասանելիությունն ավարտվել է։"};await ctx.reply((m[l]||m.en)+(end>Date.now()?new Date(end).toLocaleString():""));});
  bot.command("promo",async ctx=>{await dbReady();const u=await getUser(ctx.from.id),r=await redeem(ctx.from.id,ctx.match,u?.locale||localeFor(ctx.from.language_code));await ctx.reply(r.message);});
  bot.command("promo_create",async ctx=>{
-  await dbReady();const owner=await getUser(ctx.from.id),l=owner?.locale||localeFor(ctx.from.language_code),m={ru:{only:"Только для владельца.",usage:"Формат: /promo_create КОД ДНИ ЛИМИТ",created:code=>"Промокод "+code+" создан.",exists:"Такой промокод уже существует."},en:{only:"Owner only.",usage:"Usage: /promo_create CODE DAYS MAX_USES",created:code=>"Promo "+code+" created.",exists:"Code already exists."},hy:{only:"Միայն սեփականատիրոջ համար։",usage:"Ձևաչափ՝ /promo_create ԿՈԴ ՕՐԵՐ ՍԱՀՄԱՆԱՉԱՓ",created:code=>"Պրոմոկոդը "+code+" ստեղծվեց։",exists:"Այս կոդն արդեն գոյություն ունի։"}};if(!isAdmin(ctx.from.id))return ctx.reply(m[l]?.only||m.en.only);
-  const [raw,d,u]=String(ctx.match||"").trim().split(/\s+/),code=clean(raw),days=Number(d),uses=Number(u||1);if(!code||!Number.isInteger(days)||days<1||days>3650||!Number.isInteger(uses)||uses<1)return ctx.reply(m[l]?.usage||m.en.usage);
-  try{await sql`INSERT INTO promo_codes(code,bonus_days,max_uses,created_by,created_at) VALUES(${code},${days},${uses},${String(ctx.from.id)},${Date.now()})`;await ctx.reply((m[l]?.created||m.en.created)(code));}catch{await ctx.reply(m[l]?.exists||m.en.exists);}
- });
- bot.command("promo_disable",async ctx=>{if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");await dbReady();const code=clean(ctx.match);const r=await sql`UPDATE promo_codes SET active=FALSE WHERE code=${code}`;await ctx.reply("Promo disabled if it existed.");});
+  if(!isAdmin(ctx.from.id))return ctx.reply("Только для владельца.");
+  await dbReady();
+  const owner=await getUser(ctx.from.id),locale=owner?.locale||localeFor(ctx.from.language_code);
+  const parts=String(ctx.match||"").trim().split(/\s+/).filter(Boolean);
+  const manual=parts.length>=3,raw=manual?parts[0]:null,days=Number(manual?parts[1]:parts[0]),uses=Number(manual?parts[2]:parts[1]);
+  if(!Number.isInteger(days)||days<1||days>3650||!Number.isInteger(uses)||uses<1||uses>100000)
+    return ctx.reply("Форматы:\n/promo_create CODE DAYS MAX_USES — свой код\n/promo_create DAYS MAX_USES — создать 2 кода автоматически");
+  const codes=[];
+  if(manual){
+    const code=clean(raw);if(!code)return ctx.reply("Некорректный промокод.");
+    try{await sql`INSERT INTO promo_codes(code,bonus_days,max_uses,created_by,created_at) VALUES(${code},${days},${uses},${String(ctx.from.id)},${Date.now()})`;codes.push(code);}
+    catch{return ctx.reply("Такой промокод уже существует.");}
+  }else{
+    for(let i=0;i<2;i++){
+      let created=null;
+      for(let attempt=0;attempt<5&&!created;attempt++){
+        const candidate="DELO-"+crypto.randomBytes(3).toString("hex").toUpperCase();
+        const rows=await sql`INSERT INTO promo_codes(code,bonus_days,max_uses,created_by,created_at) VALUES(${candidate},${days},${uses},${String(ctx.from.id)},${Date.now()}) ON CONFLICT(code) DO NOTHING RETURNING code`;
+        if(rows.length)created=candidate;
+      }
+      if(!created)return ctx.reply("Не удалось сгенерировать уникальный код. Попробуй ещё раз.");
+      codes.push(created);
+    }
+  }
+  const labels={ru:"🎁 Промокоды DeLo VPN",en:"🎁 DeLo VPN promo codes",hy:"🎁 DeLo VPN պրոմոկոդեր"};
+  const message=(labels[locale]||labels.en)+"\n\n"+codes.map(code=>"🔑 "+code).join("\n")+"\n\n⏳ Бонус: "+days+" дн.\n👥 Лимит: "+uses+" активаций\n\nАктивировать: /promo CODE";
+  let published=false;try{await bot.api.sendMessage("@DeLovpn1",message);published=true;}catch(e){console.error("Promo channel publication failed:",e.message);}
+  await ctx.reply("Создано: "+codes.join(", ")+".\n"+(published?"Опубликовано в @DeLovpn1.":"Промокоды созданы, но публикация не удалась. Проверь, что бот — администратор @DeLovpn1 с правом отправки сообщений."));
+});
+bot.command("promo_disable",async ctx=>{if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");await dbReady();const code=clean(ctx.match);const r=await sql`UPDATE promo_codes SET active=FALSE WHERE code=${code}`;await ctx.reply("Promo disabled if it existed.");});
  bot.command("admin",async ctx=>{if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");await dbReady();const u=await sql`SELECT COUNT(*)::int AS n FROM users`;const p=await sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(stars),0)::int AS stars FROM payments WHERE status='paid'`;await ctx.reply("DeLo VPN admin\nUsers: "+u[0].n+"\nPaid orders: "+p[0].n+"\nStars: "+p[0].stars);});
 }
 const webhook = bot ? webhookCallback(bot,"http",{secretToken:process.env.WEBHOOK_SECRET}) : null;
