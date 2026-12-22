@@ -165,7 +165,7 @@ module.exports = async (req,res)=>{
    return res.status(200).json({ok:true,webhook:target});
   }
   if(req.url.startsWith("/api/telegram")){if(!webhook)return res.status(500).send("BOT_TOKEN missing");return await webhook(req,res);}
-  if(req.url.startsWith("/api/")){if(req.method==="GET"&&req.url==="/api/health")return res.status(200).json({ok:true,service:"DeLo VPN",vpnProvisioning:false});return await api(req,res);}
+  if(req.url.startsWith("/api/")){if(req.method==="GET"&&req.url.split("?")[0]==="/api/health")return res.status(200).json({ok:true,service:"DeLo VPN",vpnProvisioning:false});return await api(req,res);}
   return res.status(404).send("Not found");
  }catch(e){console.error("DeLo VPN function error",e);return res.status(500).json({error:"Service temporarily unavailable."});}
 };
