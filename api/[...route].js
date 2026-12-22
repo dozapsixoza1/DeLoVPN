@@ -44,18 +44,20 @@ async function addDays(id,days){
   const until=Math.max(Date.now(),Number(u.trial_ends_at),Number(u.access_until))+days*DAY;
   await sql`UPDATE users SET access_until=${until} WHERE telegram_id=${String(id)}`;return until;
 }
-async function redeem(id,raw){
-  const code=clean(raw);if(!code)return {ok:false,message:"Enter a valid promo code."};
-  const u=await getUser(id);if(!u)return {ok:false,message:"Send /start to the bot first."};
-  if(u.blocked)return {ok:false,message:"Account restricted."};
+async function redeem(id,raw,locale="en"){
+  const messages={en:{invalidInput:"Enter a valid promo code.",start:"Send /start to the bot first.",blocked:"Account restricted.",invalid:"Promo code is invalid, expired or used up.",applied:n=>"Promo applied! "+n+" bonus days added.",used:"This promo code was already used or is unavailable."},ru:{invalidInput:"Введите корректный промокод.",start:"Сначала отправьте боту /start.",blocked:"Аккаунт ограничен.",invalid:"Промокод недействителен, истёк или лимит использований исчерпан.",applied:n=>"Промокод активирован! Добавлено "+n+" дн.",used:"Вы уже использовали этот промокод или он недоступен."},hy:{invalidInput:"Մուտքագրեք վավեր պրոմոկոդ։",start:"Նախ ուղարկեք բոտին /start։",blocked:"Հաշիվը սահմանափակված է։",invalid:"Պրոմոկոդը սխալ է, ժամկետանց է կամ օգտագործման սահմանաչափը լրացել է։",applied:n=>"Պրոմոկոդն ակտիվացված է։ Ավելացվել է "+n+" օր։",used:"Այս պրոմոկոդն արդեն օգտագործվել է կամ անհասանելի է։"}};
+  const t=messages[locale]||messages.en;
+  const code=clean(raw);if(!code)return {ok:false,message:t.invalidInput};
+  const u=await getUser(id);if(!u)return {ok:false,message:t.start};
+  if(u.blocked)return {ok:false,message:t.blocked};
   try{
     const rows=await sql`UPDATE promo_codes SET used_count=used_count+1 WHERE code=${code} AND active=TRUE AND used_count<max_uses AND (expires_at IS NULL OR expires_at>${Date.now()}) RETURNING bonus_days`;
-    if(!rows.length)return {ok:false,message:"Promo code is invalid, expired or used up."};
+    if(!rows.length)return {ok:false,message:t.invalid};
     const days=Number(rows[0].bonus_days);
     await sql`INSERT INTO promo_redemptions(code,telegram_id,redeemed_at) VALUES(${code},${String(id)},${Date.now()})`;
     const until=await addDays(id,days);
-    return {ok:true,message:"Promo applied! "+days+" bonus days added.",endsAt:until};
-  }catch(e){return {ok:false,message:"This promo code was already used or is unavailable."}}
+    return {ok:true,message:t.applied(days),endsAt:until};
+  }catch(e){return {ok:false,message:t.used}}
 }
 if(bot){
  bot.use(async(ctx,next)=>{
@@ -96,7 +98,7 @@ if(bot){
  });
  bot.callbackQuery("plans",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id),l=u?.locale||localeFor(ctx.from.language_code);const m={ru:"Продажа подписок пока закрыта: VPN-инфраструктура ещё готовится. Оплата не списывается.",en:"Subscriptions are not on sale yet. VPN infrastructure is not ready; no payment will be taken.",hy:"Բաժանորդագրությունները դեռ հասանելի չեն․ VPN ենթակառուցվածքը պատրաստվում է։ Վճար չի գանձվի։"};await ctx.reply(m[l]||m.en);});
  bot.callbackQuery("access",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id),end=Math.max(Number(u?.trial_ends_at||0),Number(u?.access_until||0)),l=u?.locale||localeFor(ctx.from.language_code);const m={ru:end>Date.now()?"Доступ активен до ":"Пробный период или доступ завершён.",en:end>Date.now()?"Access active until ":"Trial/access expired.",hy:end>Date.now()?"Հասանելիությունն ակտիվ է մինչև ":"Փորձաշրջանը կամ հասանելիությունն ավարտվել է։"};await ctx.reply((m[l]||m.en)+(end>Date.now()?new Date(end).toLocaleString():""));});
- bot.command("promo",async ctx=>{await dbReady();const r=await redeem(ctx.from.id,ctx.match);await ctx.reply(r.message);});
+ bot.command("promo",async ctx=>{await dbReady();const u=await getUser(ctx.from.id),r=await redeem(ctx.from.id,ctx.match,u?.locale||localeFor(ctx.from.language_code));await ctx.reply(r.message);});
  bot.command("promo_create",async ctx=>{
   if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");
   await dbReady();const [raw,d,u]=String(ctx.match||"").trim().split(/\s+/),code=clean(raw),days=Number(d),uses=Number(u||1);
@@ -122,7 +124,7 @@ async function api(req,res){
   const end=Math.max(Number(u.trial_ends_at),Number(u.access_until));
   return res.json({id:user.id,firstName:user.first_name,username:user.username||null,trialEndsAt:Number(u.trial_ends_at),accessUntil:Number(u.access_until),accessActive:end>Date.now(),accessEndsAt:end,referrals:refs[0].n,vpnReady:false,plans});
  }
- if(req.method==="POST"&&path==="/api/redeem-promo"){const r=await redeem(user.id,req.body?.code);return res.status(r.ok?200:400).json(r);}
+ if(req.method==="POST"&&path==="/api/redeem-promo"){const r=await redeem(user.id,req.body?.code,u.locale||"en");return res.status(r.ok?200:400).json(r);}
  if(req.method==="GET"&&path==="/api/referrals"){
   const me=await bot.api.getMe(),r=await sql`SELECT COUNT(*)::int AS n FROM referrals WHERE inviter_id=${String(user.id)}`;
   return res.json({link:"https://t.me/"+me.username+"?start=ref_"+user.id,count:r[0].n});
