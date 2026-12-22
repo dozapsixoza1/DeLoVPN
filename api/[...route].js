@@ -16,7 +16,8 @@ let schemaReady;
 async function dbReady() {
   if (!sql) throw new Error("DATABASE_URL is not configured");
   if (!schemaReady) schemaReady = (async()=>{
-    await sql`CREATE TABLE IF NOT EXISTS users (telegram_id TEXT PRIMARY KEY, username TEXT, first_name TEXT, trial_started_at BIGINT NOT NULL, trial_ends_at BIGINT NOT NULL, access_until BIGINT NOT NULL DEFAULT 0, referred_by TEXT, first_paid_at BIGINT, blocked BOOLEAN NOT NULL DEFAULT FALSE, created_at BIGINT NOT NULL)`;
+    await sql`CREATE TABLE IF NOT EXISTS users (telegram_id TEXT PRIMARY KEY, username TEXT, first_name TEXT, trial_started_at BIGINT NOT NULL, trial_ends_at BIGINT NOT NULL, access_until BIGINT NOT NULL DEFAULT 0, referred_by TEXT, first_paid_at BIGINT, blocked BOOLEAN NOT NULL DEFAULT FALSE, locale TEXT NOT NULL DEFAULT 'en', created_at BIGINT NOT NULL)`;
+    await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS locale TEXT NOT NULL DEFAULT 'en'`;
     await sql`CREATE TABLE IF NOT EXISTS referrals (inviter_id TEXT NOT NULL, invited_id TEXT UNIQUE NOT NULL, created_at BIGINT NOT NULL, rewarded_at BIGINT)`;
     await sql`CREATE TABLE IF NOT EXISTS payments (id BIGSERIAL PRIMARY KEY, telegram_id TEXT NOT NULL, plan_key TEXT NOT NULL, stars INTEGER NOT NULL, days INTEGER NOT NULL, payload TEXT UNIQUE NOT NULL, telegram_charge_id TEXT UNIQUE, status TEXT NOT NULL DEFAULT 'pending', created_at BIGINT NOT NULL)`;
     await sql`CREATE TABLE IF NOT EXISTS promo_codes (code TEXT PRIMARY KEY, bonus_days INTEGER NOT NULL, max_uses INTEGER NOT NULL, used_count INTEGER NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE, created_by TEXT NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT)`;
@@ -62,17 +63,16 @@ if(bot){
   if(command.startsWith("/start")||command.startsWith("/language")||data==="check_subscription"||data.startsWith("lang_"))return next();
   if(!ctx.from)return next();
   try{if(await isSubscribed(ctx.from.id))return next();}catch(e){console.error("Channel membership check failed:",e.message);}
-  const existing=await getUser(ctx.from.id);
   await askSubscription(ctx,localeFor(ctx.from.language_code));
  });
  bot.command("language",async ctx=>{
   const kb=new InlineKeyboard().text("🇷🇺 Русский","lang_ru").row().text("🇬🇧 English","lang_en").row().text("🇦🇲 Հայերեն","lang_hy");
   await ctx.reply("Choose your language / Выберите язык / Ընտրեք լեզուն:",{reply_markup:kb});
  });
+ bot.callbackQuery("show_language",async ctx=>{await ctx.answerCallbackQuery();const kb=new InlineKeyboard().text("🇷🇺 Русский","lang_ru").row().text("🇬🇧 English","lang_en").row().text("🇦🇲 Հայերեն","lang_hy");await ctx.reply("Choose your language / Выберите язык / Ընտրեք լեզուն:",{reply_markup:kb});});
  bot.callbackQuery(/^lang_(ru|en|hy)$/,async ctx=>{
   await ctx.answerCallbackQuery();
-  const locale=ctx.match[1],labels={ru:"Язык изменён на русский.",en:"Language changed to English.",hy:"Լեզուն փոխվել է հայերենի։"};
-  await ctx.reply(labels[locale]);
+  await dbReady();const locale=ctx.match[1];await sql`UPDATE users SET locale=${locale} WHERE telegram_id=${String(ctx.from.id)}`;const labels={ru:"Язык изменён на русский.",en:"Language changed to English.",hy:"Լեզուն փոխվել է հայերենի։"};await ctx.reply(labels[locale]);
  });
  bot.callbackQuery("check_subscription",async ctx=>{
   await ctx.answerCallbackQuery();
@@ -91,8 +91,8 @@ if(bot){
    if(inviter)await sql`INSERT INTO referrals(inviter_id,invited_id,created_at) VALUES(${inviter},${id},${now}) ON CONFLICT DO NOTHING`;
   }
   const me=await bot.api.getMe();
-  const kb=new InlineKeyboard().webApp("Open DeLo VPN",process.env.APP_URL||"https://t.me/"+me.username).row().text("Plans","plans").text("My access","access");
-  await ctx.reply("🛡️ DeLo VPN\n\n"+(!existing?"Your 3-day free trial has started.":"Welcome back.")+"\nVPN servers are being prepared.",{reply_markup:kb});
+  const locale=existing?.locale||localeFor(ctx.from.language_code);const botText={ru:{open:"Открыть DeLo VPN",plans:"Тарифы",access:"Мой доступ",fresh:"Ваш пробный период на 3 дня начался.",back:"С возвращением.",prep:"VPN-серверы готовятся."},en:{open:"Open DeLo VPN",plans:"Plans",access:"My access",fresh:"Your 3-day free trial has started.",back:"Welcome back.",prep:"VPN servers are being prepared."},hy:{open:"Բացել DeLo VPN",plans:"Սակագներ",access:"Իմ հասանելիությունը",fresh:"Ձեր 3-օրյա փորձաշրջանը սկսվել է։",back:"Բարի վերադարձ։",prep:"VPN սերվերները պատրաստվում են։"}};const w=botText[locale]||botText.en;const kb=new InlineKeyboard().webApp(w.open,process.env.APP_URL||"https://t.me/"+me.username).row().text(w.plans,"plans").text(w.access,"access").row().text("🌐 Language","show_language");
+  await ctx.reply("🛡️ DeLo VPN\n\n"+(!existing?w.fresh:w.back)+"\n"+w.prep,{reply_markup:kb});
  });
  bot.callbackQuery("plans",async ctx=>{await ctx.answerCallbackQuery();await ctx.reply("Subscriptions are not on sale yet. VPN infrastructure is not ready; no payment will be taken.");});
  bot.callbackQuery("access",async ctx=>{await ctx.answerCallbackQuery();await dbReady();const u=await getUser(ctx.from.id);const end=Math.max(Number(u?.trial_ends_at||0),Number(u?.access_until||0));await ctx.reply(end>Date.now()?"Access active until "+new Date(end).toLocaleString():"Trial/access expired.");});
