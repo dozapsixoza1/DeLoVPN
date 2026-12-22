@@ -6,6 +6,12 @@ const sql = process.env.DATABASE_URL ? neon(process.env.DATABASE_URL) : null;
 const bot = process.env.BOT_TOKEN ? new Bot(process.env.BOT_TOKEN) : null;
 const DAY = 86400000;
 const plans = { week:{days:7,stars:75}, month:{days:30,stars:250}, quarter:{days:90,stars:650} };
+const REQUIRED_CHANNEL = "@DeLovpn1";
+const locales = {en:{join:"Subscribe to our channel to use DeLo VPN.",subscribe:"Subscribe to channel",check:"I subscribed — check",notYet:"Subscription not found. Subscribe and check again.",verified:"Subscription verified. Send /start to continue.",adminError:"Subscription check unavailable. Contact the owner."},ru:{join:"Чтобы пользоваться DeLo VPN, сначала подпишитесь на наш канал.",subscribe:"Подписаться на канал",check:"Я подписался — проверить",notYet:"Подписка не найдена. Подпишитесь и нажмите «Проверить» ещё раз.",verified:"Подписка подтверждена. Отправьте /start, чтобы продолжить.",adminError:"Проверка подписки недоступна. Свяжитесь с владельцем."},hy:{join:"DeLo VPN-ից օգտվելու համար նախ բաժանորդագրվեք մեր ալիքին։",subscribe:"Բաժանորդագրվել ալիքին",check:"Բաժանորդագրվել եմ — ստուգել",notYet:"Բաժանորդագրությունը չի գտնվել։ Բաժանորդագրվեք և կրկին ստուգեք։",verified:"Բաժանորդագրությունը հաստատված է։ Շարունակելու համար ուղարկեք /start։",adminError:"Բաժանորդագրության ստուգումն անհասանելի է։ Կապվեք ադմինի հետ։"}};
+const localeFor = code => String(code||"").toLowerCase().startsWith("ru")?"ru":String(code||"").toLowerCase().startsWith("hy")?"hy":"en";
+async function isSubscribed(id){if(!bot)return false;const m=await bot.api.getChatMember(REQUIRED_CHANNEL,id);return ["creator","administrator","member"].includes(m.status)||(m.status==="restricted"&&m.is_member===true);}
+function subscriptionKeyboard(locale="en"){const t=locales[locale]||locales.en;return new InlineKeyboard().url(t.subscribe,"https://t.me/DeLovpn1").row().text(t.check,"check_subscription");}
+async function askSubscription(ctx,locale="en"){const t=locales[locale]||locales.en;try{await ctx.reply(t.join,{reply_markup:subscriptionKeyboard(locale)});}catch(e){await ctx.reply(t.adminError);}}
 let schemaReady;
 async function dbReady() {
   if (!sql) throw new Error("DATABASE_URL is not configured");
@@ -51,7 +57,32 @@ async function redeem(id,raw){
   }catch(e){return {ok:false,message:"This promo code was already used or is unavailable."}}
 }
 if(bot){
+ bot.use(async(ctx,next)=>{
+  const data=ctx.callbackQuery?.data||"",command=ctx.message?.text||"";
+  if(command.startsWith("/start")||command.startsWith("/language")||data==="check_subscription"||data.startsWith("lang_"))return next();
+  if(!ctx.from)return next();
+  try{if(await isSubscribed(ctx.from.id))return next();}catch(e){console.error("Channel membership check failed:",e.message);}
+  const existing=await getUser(ctx.from.id);
+  await askSubscription(ctx,localeFor(ctx.from.language_code));
+ });
+ bot.command("language",async ctx=>{
+  const kb=new InlineKeyboard().text("🇷🇺 Русский","lang_ru").row().text("🇬🇧 English","lang_en").row().text("🇦🇲 Հայերեն","lang_hy");
+  await ctx.reply("Choose your language / Выберите язык / Ընտրեք լեզուն:",{reply_markup:kb});
+ });
+ bot.callbackQuery(/^lang_(ru|en|hy)$/,async ctx=>{
+  await ctx.answerCallbackQuery();
+  const locale=ctx.match[1],labels={ru:"Язык изменён на русский.",en:"Language changed to English.",hy:"Լեզուն փոխվել է հայերենի։"};
+  await ctx.reply(labels[locale]);
+ });
+ bot.callbackQuery("check_subscription",async ctx=>{
+  await ctx.answerCallbackQuery();
+  let ok=false;try{ok=await isSubscribed(ctx.from.id);}catch(e){console.error("Subscription check failed:",e.message);}
+  const locale=localeFor(ctx.from.language_code),t=locales[locale]||locales.en;
+  await ctx.reply(ok?t.verified:t.notYet,{reply_markup:ok?undefined:subscriptionKeyboard(locale)});
+ });
  bot.command("start",async ctx=>{
+  let subscribed=false;try{subscribed=await isSubscribed(ctx.from.id);}catch(e){console.error("Subscription check failed:",e.message);}
+  if(!subscribed)return askSubscription(ctx,localeFor(ctx.from.language_code));
   await dbReady(); const id=String(ctx.from.id),existing=await getUser(id);
   if(!existing){
    const arg=String(ctx.match||""),inv=arg.startsWith("ref_")?arg.slice(4):null;
@@ -81,6 +112,8 @@ async function api(req,res){
  if(req.method==="GET"&&req.url==="/api/health")return res.status(200).json({ok:true,service:"DeLo VPN",vpnProvisioning:false});
  const user=verify(req.headers["x-telegram-init-data"]);
  if(!user)return res.status(401).json({error:"Open DeLo VPN from Telegram."});
+ try{if(!(await isSubscribed(user.id)))return res.status(403).json({error:"Subscribe to @DeLovpn1 to use DeLo VPN.",subscriptionRequired:true,channel:"https://t.me/DeLovpn1"});}
+ catch(e){console.error("Mini App channel check failed:",e.message);return res.status(503).json({error:"Subscription check unavailable. Contact the owner."});}
  const u=await getUser(user.id);if(!u)return res.status(404).json({error:"Send /start to the bot first."});if(u.blocked)return res.status(403).json({error:"Account restricted."});
  const path=req.url.split("?")[0];
  if(req.method==="GET"&&path==="/api/me"){
