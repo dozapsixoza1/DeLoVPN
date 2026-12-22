@@ -3,7 +3,7 @@
   "buildCommand": "npm run check",
   "outputDirectory": "public",
   "functions": {
-    "api/index.js": {
+    "api/[...route].js": {
       "maxDuration": 10
     }
   }
