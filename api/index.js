@@ -75,7 +75,7 @@ if(bot){
  bot.command("promo_disable",async ctx=>{if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");await dbReady();const code=clean(ctx.match);const r=await sql`UPDATE promo_codes SET active=FALSE WHERE code=${code}`;await ctx.reply("Promo disabled if it existed.");});
  bot.command("admin",async ctx=>{if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");await dbReady();const u=await sql`SELECT COUNT(*)::int AS n FROM users`;const p=await sql`SELECT COUNT(*)::int AS n,COALESCE(SUM(stars),0)::int AS stars FROM payments WHERE status='paid'`;await ctx.reply("DeLo VPN admin\nUsers: "+u[0].n+"\nPaid orders: "+p[0].n+"\nStars: "+p[0].stars);});
 }
-const webhook = bot ? webhookCallback(bot,"http") : null;
+const webhook = bot ? webhookCallback(bot,"http",{secretToken:process.env.WEBHOOK_SECRET}) : null;
 async function api(req,res){
  await dbReady();
  if(req.method==="GET"&&req.url==="/api/health")return res.status(200).json({ok:true,service:"DeLo VPN",vpnProvisioning:false});
