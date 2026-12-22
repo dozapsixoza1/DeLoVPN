@@ -37,7 +37,7 @@ Never commit .env or paste the bot token into chat or GitHub source files.
 ## Owner commands
 
 - /admin — quick statistics.
-- /promo_create CODE DAYS MAX_USES [YYYY-MM-DD] — create a promo code.
+- /promo_create CODE DAYS MAX_USES — create a custom code and publish it to @DeLovpn1.\n- /promo_create DAYS MAX_USES — generate two codes and publish them to @DeLovpn1.
 - /promo_disable CODE — disable a promo code.
 - /refund TELEGRAM_PAYMENT_CHARGE_ID — request a Telegram Stars refund.
 - /paysupport — payment support instructions.
