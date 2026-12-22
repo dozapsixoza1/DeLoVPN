@@ -21,6 +21,12 @@
       document.querySelector(".dot").style.background = data.trialActive ? "#279b65" : "#d69b37";
     } catch (error) { notice.textContent = error.message; }
   }
+  document.getElementById("redeem-promo").addEventListener("click", () => {
+    const code = document.getElementById("promo-code").value.trim().toUpperCase();
+    if (!code) { notice.textContent = "Enter a promo code first."; return; }
+    if (!tg) { notice.textContent = "Open this Mini App inside Telegram to redeem a code."; return; }
+    tg.sendData(JSON.stringify({ action: "redeem_promo", code }));
+  });
   document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => {
     const action = button.dataset.action;
     if (action === "plans") tg?.sendData(JSON.stringify({ action: "plans" }));
