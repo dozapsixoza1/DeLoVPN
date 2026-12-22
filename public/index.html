@@ -1,32 +1,63 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#ffffff"><title>DeLo VPN</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff"><title>DeLo VPN</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-  <main class="app">
-    <header><div class="brand-mark">D</div><div><h1>DeLo VPN</h1><p>Your privacy. Your freedom.</p></div><span class="secure">SECURE</span></header>
-    <section class="hero">
-      <div class="eyebrow">PERSONAL VPN</div><h2>Welcome to<br>your private space.</h2>
-      <p>Manage your subscription and stay in control of your connection.</p>
-      <div class="status"><span class="dot"></span><div><b id="status-title">Checking access…</b><small id="status-subtitle">Connecting to your account</small></div></div>
-      <button class="primary" id="connect" disabled>VPN server not connected yet</button>
-    </section>
-    <section class="promo tile">
-      <span>✧</span><h3>Promo code</h3><p>Have a code? Redeem it for bonus days.</p>
-      <div class="promo-entry"><input id="promo-code" type="text" maxlength="32" placeholder="ENTER CODE" autocomplete="off"><button id="redeem-promo">Apply</button></div>
-    </section>
-    <section class="grid">
-      <article class="tile"><span>✦</span><h3>Plans</h3><p>Choose your subscription</p><button data-action="plans">View plans ↗</button></article>
-      <article class="tile"><span>◎</span><h3>Servers</h3><p>Locations and availability</p><small class="muted">Coming soon</small></article>
-      <article class="tile"><span>↗</span><h3>Referrals</h3><p>Invite friends to DeLo</p><button data-action="referrals">Invite friends ↗</button></article>
-      <article class="tile"><span>♡</span><h3>Support</h3><p>We are here to help</p><button data-action="support">Get help ↗</button></article>
-    </section>
-    <footer>DeLo VPN <span>•</span> Privacy starts here</footer>
-    <div id="notice" role="status"></div>
-  </main>
-  <script src="/app.js"></script>
+<main class="app">
+<header><div class="brand-mark">D</div><div class="brand-copy"><h1>DeLo VPN</h1><p>Your privacy. Your freedom.</p></div><span class="secure">PRIVATE</span></header>
+<section class="hero">
+<div class="eyebrow">PERSONAL VPN</div><h2>Privacy, made<br>simple.</h2>
+<p>Manage your subscription, discover plans and keep your digital life more private.</p>
+<div class="status"><span class="dot" id="status-dot"></span><div><b id="status-title">Checking your access…</b><small id="status-subtitle">Loading your secure account</small></div></div>
+<button class="primary" id="connect" disabled>VPN servers are being prepared</button>
+<div class="fineprint">VPN connection is not available until infrastructure is deployed.</div>
+</section>
+<section class="section-head"><h2>Your account</h2><span id="user-name">DeLo member</span></section>
+<section class="tiles">
+<article class="tile"><span class="tile-icon">✦</span><h3>Subscription</h3><p id="subscription-state">Checking status</p><button data-action="plans">View plans ↗</button></article>
+<article class="tile"><span class="tile-icon">◎</span><h3>Servers</h3><p>Server locations</p><small class="muted">Coming soon</small></article>
+<article class="tile"><span class="tile-icon">↗</span><h3>Referrals</h3><p id="referral-count">Invite friends to DeLo</p><button id="share-referral">Get my link ↗</button></article>
+<article class="tile"><span class="tile-icon">♡</span><h3>Support</h3><p>Need a hand?</p><button data-action="support">Contact support ↗</button></article>
+</section>
+<section class="panel">
+<div class="panel-heading"><div><div class="eyebrow">SPECIAL OFFER</div><h2>Have a promo code?</h2></div><span class="panel-symbol">%</span></div>
+<p>Redeem a code to add bonus days to your DeLo account.</p>
+<div class="promo-entry"><input id="promo-code" maxlength="32" placeholder="ENTER PROMO CODE" autocomplete="off" autocapitalize="characters"><button id="redeem-promo">Apply</button></div>
+</section>
+<section class="panel">
+<div class="panel-heading"><div><div class="eyebrow">SIMPLE PRICING</div><h2>Choose your plan</h2></div><span class="panel-symbol">☆</span></div>
+<div class="plan-list">
+<div class="plan"><div><b>7 days</b><small>One-week access</small></div><strong>75 ⭐</strong></div>
+<div class="plan"><div><b>30 days</b><small>Monthly access</small></div><strong>250 ⭐</strong></div>
+<div class="plan"><div><b>90 days</b><small>Quarterly access</small></div><strong>650 ⭐</strong></div>
+</div>
+<button class="dark-button" data-action="plans">Continue in Telegram</button>
+</section>
+<section id="admin-section" class="admin-area hidden">
+<div class="admin-title"><div><div class="eyebrow">OWNER CONSOLE</div><h2>Admin dashboard</h2></div><span class="owner-tag">OWNER</span></div>
+<div class="stats-grid">
+<div class="stat"><small>Users</small><b id="stat-users">—</b></div><div class="stat"><small>Active access</small><b id="stat-active">—</b></div>
+<div class="stat"><small>Paid orders</small><b id="stat-orders">—</b></div><div class="stat"><small>Stars received</small><b id="stat-stars">—</b></div>
+</div>
+<div class="panel admin-panel">
+<h3>Create promo code</h3>
+<div class="admin-form"><input id="new-promo-code" maxlength="32" placeholder="CODE"><input id="new-promo-days" type="number" min="1" max="3650" placeholder="Days"><input id="new-promo-uses" type="number" min="1" max="100000" placeholder="Uses"></div>
+<button id="create-promo" class="dark-button">Create promo</button>
+<div id="promo-list" class="admin-list"></div>
+</div>
+<div class="panel admin-panel">
+<h3>Recent users</h3><div id="user-list" class="admin-list">Loading…</div>
+</div>
+<div class="panel admin-panel">
+<h3>Recent payments</h3><div id="payment-list" class="admin-list">Loading…</div>
+</div>
+</section>
+<footer>DeLo VPN <span>•</span> Privacy starts here</footer>
+<div id="notice" role="status"></div>
+</main>
+<script src="/app.js"></script>
 </body></html>
