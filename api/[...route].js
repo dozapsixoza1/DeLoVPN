@@ -116,6 +116,7 @@ async function api(req,res){
  catch(e){console.error("Mini App channel check failed:",e.message);return res.status(503).json({error:"Subscription check unavailable. Contact the owner."});}
  const u=await getUser(user.id);if(!u)return res.status(404).json({error:"Send /start to the bot first."});if(u.blocked)return res.status(403).json({error:"Account restricted."});
  const path=req.url.split("?")[0];
+ if(req.method==="POST"&&path==="/api/language"){const locale=req.body?.locale;if(!["ru","en","hy"].includes(locale))return res.status(400).json({error:"Unsupported language."});await sql`UPDATE users SET locale=${locale} WHERE telegram_id=${String(user.id)}`;return res.json({ok:true,locale});}
  if(req.method==="GET"&&path==="/api/me"){
   const refs=await sql`SELECT COUNT(*)::int AS n FROM referrals WHERE inviter_id=${String(user.id)}`;
   const end=Math.max(Number(u.trial_ends_at),Number(u.access_until));
