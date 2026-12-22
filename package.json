@@ -1,13 +1,19 @@
 {
   "name": "delo-vpn",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "DeLo VPN Telegram bot and Mini App",
-  "main": "server.js",
-  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
-  "engines": { "node": ">=20" },
+  "description": "DeLo VPN Telegram bot and Mini App on Vercel",
+  "main": "api/index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "check": "node --check api/index.js && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
-    "better-sqlite3": "^11.8.1",
+    "@neondatabase/serverless": "^1.0.2",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "grammy": "^1.35.0"
