@@ -135,7 +135,9 @@ bot.callbackQuery("referrals",async ctx=>{
 });
 bot.callbackQuery("support",async ctx=>{await ctx.answerCallbackQuery();await ctx.reply("Support: "+(SUPPORT_USERNAME?"@"+SUPPORT_USERNAME.replace(/^@/,""):"contact the service owner"));});
 for (const [key,p] of Object.entries(plans)) bot.callbackQuery("buy_"+key,async ctx=>{
-  await ctx.answerCallbackQuery(); const payload="delo:"+key+":"+ctx.from.id+":"+crypto.randomUUID();
+  await ctx.answerCallbackQuery();
+  if (process.env.VPN_PROVISIONING_ENABLED !== "true") return ctx.reply("DeLo VPN subscriptions are not on sale yet. The VPN network is still being prepared. No payment has been taken.");
+  const payload="delo:"+key+":"+ctx.from.id+":"+crypto.randomUUID();
   db.prepare("INSERT INTO payments(telegram_id,plan_key,stars,days,payload,created_at) VALUES(?,?,?,?,?,?)").run(String(ctx.from.id),key,p.stars,p.days,payload,Date.now());
   await ctx.replyWithInvoice({title:"DeLo VPN — "+p.title,description:"VPN subscription for "+p.title,payload,currency:"XTR",prices:[{label:p.title,amount:p.stars}]});
 });
