@@ -174,10 +174,30 @@ bot.on("message:web_app_data",async ctx=>{
   if(d.action==="redeem_promo") return ctx.reply(redeemPromo(ctx.from.id,d.code).message);
 });
 bot.command("promo_create",async ctx=>{
-  if(!isAdmin(ctx.from.id)) return ctx.reply("Owner only.");
-  const [raw,daysRaw,usesRaw,expiryRaw]=String(ctx.match||"").trim().split(/\s+/),code=normalizeCode(raw),days=Number(daysRaw),uses=Number(usesRaw||1),expires=expiryRaw?Date.parse(expiryRaw):null;
-  if(!code||!Number.isInteger(days)||days<1||days>3650||!Number.isInteger(uses)||uses<1||uses>100000||(expiryRaw&&!Number.isFinite(expires))) return ctx.reply("Usage: /promo_create CODE DAYS MAX_USES [YYYY-MM-DD]\nExample: /promo_create WELCOME7 7 100 2027-01-31");
-  try{db.prepare("INSERT INTO promo_codes(code,bonus_days,max_uses,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?)").run(code,days,uses,String(ctx.from.id),Date.now(),expires);await ctx.reply("Created "+code+": "+days+" days, "+uses+" uses.");}catch(_){await ctx.reply("That code already exists.");}
+  if(!isAdmin(ctx.from.id))return ctx.reply("Owner only.");
+  const parts=String(ctx.match||"").trim().split(/\s+/).filter(Boolean),manual=parts.length>=3;
+  const raw=manual?parts[0]:null,days=Number(manual?parts[1]:parts[0]),uses=Number(manual?parts[2]:parts[1]);
+  if(!Number.isInteger(days)||days<1||days>3650||!Number.isInteger(uses)||uses<1||uses>100000)
+    return ctx.reply("Formats:\n/promo_create CODE DAYS MAX_USES — custom code\n/promo_create DAYS MAX_USES — generate 2 codes");
+  const codes=[];
+  if(manual){
+    const code=normalizeCode(raw);if(!code)return ctx.reply("Invalid promo code.");
+    try{db.prepare("INSERT INTO promo_codes(code,bonus_days,max_uses,created_by,created_at) VALUES(?,?,?,?,?)").run(code,days,uses,String(ctx.from.id),Date.now());codes.push(code);}
+    catch(_){return ctx.reply("That code already exists.");}
+  }else{
+    for(let i=0;i<2;i++){
+      let created=null;
+      for(let attempt=0;attempt<5&&!created;attempt++){
+        const candidate="DELO-"+crypto.randomBytes(3).toString("hex").toUpperCase();
+        try{db.prepare("INSERT INTO promo_codes(code,bonus_days,max_uses,created_by,created_at) VALUES(?,?,?,?,?)").run(candidate,days,uses,String(ctx.from.id),Date.now());created=candidate;}catch(_){}
+      }
+      if(!created)return ctx.reply("Could not generate a unique code. Try again.");
+      codes.push(created);
+    }
+  }
+  const message="🎁 DeLo VPN promo codes\n\n"+codes.map(code=>"🔑 "+code).join("\n")+"\n\n⏳ Bonus: "+days+" days\n👥 Limit: "+uses+" activations\n\nRedeem: /promo CODE";
+  let published=false;try{await bot.api.sendMessage("@DeLovpn1",message);published=true;}catch(e){console.error("Promo channel publication failed:",e.message);}
+  await ctx.reply("Created: "+codes.join(", ")+".\n"+(published?"Published in @DeLovpn1.":"Codes created, but channel publishing failed. Make the bot an admin with permission to post messages."));
 });
 bot.command("promo_disable",async ctx=>{
   if(!isAdmin(ctx.from.id)) return ctx.reply("Owner only.");
