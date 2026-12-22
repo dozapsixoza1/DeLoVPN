@@ -24,13 +24,15 @@ const plans = {
 };
 
 db.exec('CREATE TABLE IF NOT EXISTS users (telegram_id TEXT PRIMARY KEY, username TEXT, first_name TEXT, trial_started_at INTEGER NOT NULL, trial_ends_at INTEGER NOT NULL, access_until INTEGER NOT NULL DEFAULT 0, referred_by TEXT, created_at INTEGER NOT NULL, blocked INTEGER NOT NULL DEFAULT 0);' +
-'CREATE TABLE IF NOT EXISTS referrals (inviter_id TEXT NOT NULL, invited_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL);' +
+'CREATE TABLE IF NOT EXISTS referrals (inviter_id TEXT NOT NULL, invited_id TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, rewarded_at INTEGER);' +
 'CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, telegram_id TEXT NOT NULL, plan_key TEXT NOT NULL, stars INTEGER NOT NULL, days INTEGER NOT NULL, payload TEXT NOT NULL UNIQUE, telegram_charge_id TEXT UNIQUE, status TEXT NOT NULL DEFAULT "pending", created_at INTEGER NOT NULL);' +
 'CREATE TABLE IF NOT EXISTS promo_codes (code TEXT PRIMARY KEY, bonus_days INTEGER NOT NULL CHECK(bonus_days > 0), max_uses INTEGER NOT NULL CHECK(max_uses > 0), used_count INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, created_by TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER);' +
 'CREATE TABLE IF NOT EXISTS promo_redemptions (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, telegram_id TEXT NOT NULL, redeemed_at INTEGER NOT NULL, UNIQUE(code,telegram_id));' +
 'CREATE TABLE IF NOT EXISTS vpn_nodes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, country TEXT NOT NULL, region TEXT NOT NULL, status TEXT NOT NULL DEFAULT "planned", created_at INTEGER NOT NULL);');
 try { db.exec("ALTER TABLE users ADD COLUMN access_until INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
 try { db.exec("ALTER TABLE users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0"); } catch (_) {}
+try { db.exec("ALTER TABLE users ADD COLUMN first_paid_at INTEGER"); } catch (_) {}
+try { db.exec("ALTER TABLE referrals ADD COLUMN rewarded_at INTEGER"); } catch (_) {}
 try { db.exec("ALTER TABLE promo_codes ADD COLUMN expires_at INTEGER"); } catch (_) {}
 
 function isAdmin(id) { return !!ADMIN_ID && String(id) === String(ADMIN_ID); }
@@ -145,11 +147,23 @@ bot.on("pre_checkout_query",async ctx=>{
 bot.on("message:successful_payment",async ctx=>{
   const pay=ctx.message.successful_payment,p=db.prepare("SELECT * FROM payments WHERE payload=? AND telegram_id=?").get(pay.invoice_payload,String(ctx.from.id));
   if(!p||p.status==="paid"||p.stars!==pay.total_amount||pay.currency!=="XTR") return;
-  const end=db.transaction(()=>{
+  const result=db.transaction(()=>{
     db.prepare("UPDATE payments SET status='paid',telegram_charge_id=? WHERE payload=?").run(pay.telegram_payment_charge_id,pay.invoice_payload);
-    return extendAccess(ctx.from.id,p.days);
+    const end=extendAccess(ctx.from.id,p.days);
+    const current=userRecord(ctx.from.id);
+    if(!current.first_paid_at){
+      db.prepare("UPDATE users SET first_paid_at=? WHERE telegram_id=?").run(Date.now(),String(ctx.from.id));
+      const referral=db.prepare("SELECT inviter_id,rewarded_at FROM referrals WHERE invited_id=?").get(String(ctx.from.id));
+      if(referral && !referral.rewarded_at){
+        extendAccess(referral.inviter_id,3);
+        db.prepare("UPDATE referrals SET rewarded_at=? WHERE invited_id=?").run(Date.now(),String(ctx.from.id));
+        return {end,rewarded:true,inviter:referral.inviter_id};
+      }
+    }
+    return {end,rewarded:false};
   })();
-  await ctx.reply("Payment received: "+p.stars+" ⭐\nSubscription recorded until "+new Date(end).toLocaleString()+".\nVPN server activation is pending infrastructure setup.");
+  if(result.rewarded) await bot.api.sendMessage(Number(result.inviter),"🎉 Your friend made their first DeLo VPN purchase. You received 3 bonus days!");
+  await ctx.reply("Payment received: "+p.stars+" ⭐\nSubscription recorded until "+new Date(result.end).toLocaleString()+".\nVPN server activation is pending infrastructure setup.");
 });
 bot.on("message:web_app_data",async ctx=>{
   let d;try{d=JSON.parse(ctx.message.web_app_data.data||"{}");}catch(_){return ctx.reply("Invalid action.");}
