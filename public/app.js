@@ -25,7 +25,7 @@
   const headings=document.querySelectorAll(".admin-panel h3");[d.create,d.recentUsers,d.payments].forEach((v,i)=>{if(headings[i])headings[i].textContent=v;});set("footer","DeLo VPN • "+d.footer);
  }
  function showLanguagePicker(){languageScreen.classList.remove("hidden");appContent.classList.add("hidden");}
- function enterApp(lang){applyLanguage(lang);languageScreen.classList.add("hidden");appContent.classList.remove("hidden");}
+ function enterApp(lang){applyLanguage(lang);languageScreen.classList.add("hidden");appContent.classList.remove("hidden");if(tg?.initData){fetch("/api/language",{method:"POST",headers:{"Content-Type":"application/json","x-telegram-init-data":tg.initData},body:JSON.stringify({locale:lang})}).catch(()=>{});}}
  document.querySelectorAll("[data-language]").forEach(b=>b.addEventListener("click",()=>enterApp(b.dataset.language)));
  document.getElementById("language-switch")?.addEventListener("click",showLanguagePicker);
  if(currentLanguage)enterApp(currentLanguage);else showLanguagePicker();
