@@ -65,7 +65,7 @@ if(bot){
   if(command.startsWith("/start")||command.startsWith("/language")||data==="check_subscription"||data.startsWith("lang_"))return next();
   if(!ctx.from)return next();
   try{if(await isSubscribed(ctx.from.id))return next();}catch(e){console.error("Channel membership check failed:",e.message);}
-  await askSubscription(ctx,localeFor(ctx.from.language_code));
+  let savedLocale=localeFor(ctx.from.language_code);try{await dbReady();const saved=await getUser(ctx.from.id);savedLocale=saved?.locale||savedLocale;}catch(_){}await askSubscription(ctx,savedLocale);
  });
  bot.command("language",async ctx=>{
   const kb=new InlineKeyboard().text("🇷🇺 Русский","lang_ru").row().text("🇬🇧 English","lang_en").row().text("🇦🇲 Հայերեն","lang_hy");
@@ -84,7 +84,7 @@ if(bot){
  });
  bot.command("start",async ctx=>{
   let subscribed=false;try{subscribed=await isSubscribed(ctx.from.id);}catch(e){console.error("Subscription check failed:",e.message);}
-  if(!subscribed)return askSubscription(ctx,localeFor(ctx.from.language_code));
+  if(!subscribed){let locale=localeFor(ctx.from.language_code);try{await dbReady();const saved=await getUser(ctx.from.id);locale=saved?.locale||locale;}catch(_){}return askSubscription(ctx,locale);}
   await dbReady(); const id=String(ctx.from.id),existing=await getUser(id);
   if(!existing){
    const arg=String(ctx.match||""),inv=arg.startsWith("ref_")?arg.slice(4):null;
