@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff"><title>DeLo VPN</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <main class="app">
+    <header><div class="brand-mark">D</div><div><h1>DeLo VPN</h1><p>Your privacy. Your freedom.</p></div><span class="secure">SECURE</span></header>
+    <section class="hero">
+      <div class="eyebrow">PERSONAL VPN</div><h2>Welcome to<br>your private space.</h2>
+      <p>Manage your subscription and stay in control of your connection.</p>
+      <div class="status"><span class="dot"></span><div><b id="status-title">Checking access…</b><small id="status-subtitle">Connecting to your account</small></div></div>
+      <button class="primary" id="connect" disabled>VPN server not connected yet</button>
+    </section>
+    <section class="grid">
+      <article class="tile"><span>✦</span><h3>Plans</h3><p>Choose your subscription</p><button data-action="plans">View plans ↗</button></article>
+      <article class="tile"><span>◎</span><h3>Servers</h3><p>Locations and availability</p><small class="muted">Coming soon</small></article>
+      <article class="tile"><span>↗</span><h3>Referrals</h3><p>Invite friends to DeLo</p><button data-action="referrals">Invite friends ↗</button></article>
+      <article class="tile"><span>♡</span><h3>Support</h3><p>We are here to help</p><button data-action="support">Get help ↗</button></article>
+    </section>
+    <footer>DeLo VPN <span>•</span> Privacy starts here</footer>
+    <div id="notice" role="status"></div>
+  </main>
+  <script src="/app.js"></script>
+</body></html>
